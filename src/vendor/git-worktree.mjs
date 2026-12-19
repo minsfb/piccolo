@@ -149,7 +149,17 @@ export function prepareWorktreeParent(cwd, destination) {
   if (planWorktreeParent(cwd, destination)) return prepareWorktreeArea(cwd);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+// Node reports the main module's real path, so compare it with the resolved
+// entry as well as the literal one; installed skills are commonly symlinked.
+function invokedAsCli() {
+  if (!process.argv[1]) return false;
+  const entry = path.resolve(process.argv[1]);
+  let real = entry;
+  try { real = fs.realpathSync(entry); } catch {}
+  return [entry, real].some(file => pathToFileURL(file).href === import.meta.url);
+}
+
+if (invokedAsCli()) {
   try {
     const { values, positionals } = parseArgs({ allowPositionals: true, options: { cwd: { type: "string" }, branch: { type: "string" } } });
     if (positionals.length !== 1 || !["plan", "prepare"].includes(positionals[0])) throw new Error("Usage: node git-worktree.mjs plan|prepare [--cwd PATH] [--branch NAME]");
